@@ -1,0 +1,156 @@
+{
+  "$defs": {
+    "AudioRef": {
+      "additionalProperties": false,
+      "description": "A reference to a resolved/generated audio asset (not the bytes).",
+      "properties": {
+        "content_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Content Type"
+        },
+        "duration_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration Ms"
+        },
+        "ref": {
+          "title": "Ref",
+          "type": "string"
+        },
+        "sample_rate": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sample Rate"
+        }
+      },
+      "required": [
+        "ref"
+      ],
+      "title": "AudioRef",
+      "type": "object"
+    },
+    "LicenseInfo": {
+      "additionalProperties": false,
+      "description": "License terms for a single sound asset.\n\n`attribution` is required text that must accompany the output for some sources\n(e.g. Freesound CC-BY); `terms` is a short, human-readable license label.",
+      "properties": {
+        "attribution": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Attribution"
+        },
+        "license_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "License Id"
+        },
+        "source": {
+          "$ref": "#/$defs/LicenseSource"
+        },
+        "source_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Url"
+        },
+        "terms": {
+          "title": "Terms",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "terms"
+      ],
+      "title": "LicenseInfo",
+      "type": "object"
+    },
+    "LicenseSource": {
+      "description": "Where a sound asset originated. Mirrors the SFX provider tiers (spec \u00a77.5).",
+      "enum": [
+        "local_pack",
+        "elevenlabs",
+        "epidemic",
+        "freesound"
+      ],
+      "title": "LicenseSource",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "What a provider returns for one event: the audio plus its license.",
+  "properties": {
+    "audio_ref": {
+      "$ref": "#/$defs/AudioRef"
+    },
+    "category": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Category"
+    },
+    "license": {
+      "$ref": "#/$defs/LicenseInfo"
+    },
+    "sound_id": {
+      "title": "Sound Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "audio_ref",
+    "license",
+    "sound_id"
+  ],
+  "title": "SfxResolutionResult",
+  "type": "object"
+}

@@ -1,0 +1,379 @@
+{
+  "$defs": {
+    "AssetProvenance": {
+      "additionalProperties": false,
+      "description": "Records that a specific asset was used in a job, and under what license.",
+      "properties": {
+        "asset_ref": {
+          "title": "Asset Ref",
+          "type": "string"
+        },
+        "event_index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Event Index"
+        },
+        "license": {
+          "$ref": "#/$defs/LicenseInfo"
+        },
+        "provider": {
+          "$ref": "#/$defs/LicenseSource"
+        }
+      },
+      "required": [
+        "asset_ref",
+        "provider",
+        "license"
+      ],
+      "title": "AssetProvenance",
+      "type": "object"
+    },
+    "ErrorCode": {
+      "description": "Stable, storable error identifiers grouped by subsystem.",
+      "enum": [
+        "invalid_input",
+        "unsupported_media",
+        "input_too_large",
+        "input_too_long",
+        "download_failed",
+        "upload_failed",
+        "storage_failed",
+        "probe_failed",
+        "normalize_failed",
+        "detection_failed",
+        "render_failed",
+        "provider_unavailable",
+        "provider_quota",
+        "sfx_resolution_failed",
+        "timeout",
+        "internal"
+      ],
+      "title": "ErrorCode",
+      "type": "string"
+    },
+    "JobStatus": {
+      "description": "Lifecycle states. Terminal states: DONE, FAILED, DEAD_LETTER.",
+      "enum": [
+        "queued",
+        "downloading",
+        "normalizing",
+        "detecting",
+        "rendering",
+        "delivering",
+        "done",
+        "failed",
+        "dead_letter"
+      ],
+      "title": "JobStatus",
+      "type": "string"
+    },
+    "LicenseInfo": {
+      "additionalProperties": false,
+      "description": "License terms for a single sound asset.\n\n`attribution` is required text that must accompany the output for some sources\n(e.g. Freesound CC-BY); `terms` is a short, human-readable license label.",
+      "properties": {
+        "attribution": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Attribution"
+        },
+        "license_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "License Id"
+        },
+        "source": {
+          "$ref": "#/$defs/LicenseSource"
+        },
+        "source_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Url"
+        },
+        "terms": {
+          "title": "Terms",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "terms"
+      ],
+      "title": "LicenseInfo",
+      "type": "object"
+    },
+    "LicenseSource": {
+      "description": "Where a sound asset originated. Mirrors the SFX provider tiers (spec \u00a77.5).",
+      "enum": [
+        "local_pack",
+        "elevenlabs",
+        "epidemic",
+        "freesound"
+      ],
+      "title": "LicenseSource",
+      "type": "string"
+    },
+    "MediaRef": {
+      "additionalProperties": false,
+      "description": "A reference to a media object in the object store (not the bytes themselves).",
+      "properties": {
+        "bucket": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bucket"
+        },
+        "content_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Content Type"
+        },
+        "duration_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration Ms"
+        },
+        "size_bytes": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Size Bytes"
+        },
+        "storage_key": {
+          "title": "Storage Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "storage_key"
+      ],
+      "title": "MediaRef",
+      "type": "object"
+    },
+    "OutputKind": {
+      "description": "The export variants offered after processing (spec \u00a79.2).",
+      "enum": [
+        "combined",
+        "full_mix_audio",
+        "sfx_stem"
+      ],
+      "title": "OutputKind",
+      "type": "string"
+    },
+    "OutputRef": {
+      "additionalProperties": false,
+      "description": "A delivered output plus its per-output license manifest (C5).",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/OutputKind"
+        },
+        "licenses": {
+          "items": {
+            "$ref": "#/$defs/LicenseInfo"
+          },
+          "title": "Licenses",
+          "type": "array"
+        },
+        "media": {
+          "$ref": "#/$defs/MediaRef"
+        }
+      },
+      "required": [
+        "kind",
+        "media"
+      ],
+      "title": "OutputRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A single video-processing job and its full state.",
+  "properties": {
+    "chat_id": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Chat Id"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "error_code": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ErrorCode"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "error_message": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error Message"
+    },
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "normalized_input": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MediaRef"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "outputs": {
+      "items": {
+        "$ref": "#/$defs/OutputRef"
+      },
+      "title": "Outputs",
+      "type": "array"
+    },
+    "profile": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Profile"
+    },
+    "provenance": {
+      "items": {
+        "$ref": "#/$defs/AssetProvenance"
+      },
+      "title": "Provenance",
+      "type": "array"
+    },
+    "requested_outputs": {
+      "items": {
+        "$ref": "#/$defs/OutputKind"
+      },
+      "title": "Requested Outputs",
+      "type": "array"
+    },
+    "retries": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Retries",
+      "type": "integer"
+    },
+    "source_input": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MediaRef"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "status": {
+      "$ref": "#/$defs/JobStatus",
+      "default": "queued"
+    },
+    "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+    },
+    "user_id": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "User Id"
+    }
+  },
+  "required": [
+    "job_id"
+  ],
+  "title": "Job",
+  "type": "object"
+}

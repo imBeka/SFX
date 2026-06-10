@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Virtual env / uv
+.venv/
+
+# Environment / secrets
+.env
+.env.local
+
+# Generated fixture media (reproducible via fixtures/generate_fixtures.sh)
+fixtures/media/*.mp4
+fixtures/media/*.mkv
+fixtures/media/*.png
+
+# Local dev-env state (docker volumes mounted into the tree, if any)
+.docker-data/
+minio-data/
+
+# OS / editor
+.DS_Store

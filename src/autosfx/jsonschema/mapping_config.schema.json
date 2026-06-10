@@ -1,0 +1,136 @@
+{
+  "$defs": {
+    "EventType": {
+      "description": "The on-screen event classes (spec \u00a74.1 / \u00a78).",
+      "enum": [
+        "click",
+        "typing",
+        "text_appears",
+        "scene_transition",
+        "modal_open",
+        "notification",
+        "hover"
+      ],
+      "title": "EventType",
+      "type": "string"
+    },
+    "MappingProfile": {
+      "additionalProperties": false,
+      "description": "A named set of rules \u2014 i.e. a selectable sound theme.",
+      "properties": {
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/MappingRule"
+          },
+          "title": "Rules",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "rules"
+      ],
+      "title": "MappingProfile",
+      "type": "object"
+    },
+    "MappingRule": {
+      "additionalProperties": false,
+      "description": "One mapping entry: (event_type + optional modifiers) \u2192 an SFX category/sound.",
+      "properties": {
+        "event_type": {
+          "$ref": "#/$defs/EventType"
+        },
+        "modifiers": {
+          "description": "Modifiers this rule matches; empty = default rule for the event type",
+          "items": {
+            "$ref": "#/$defs/Modifier"
+          },
+          "title": "Modifiers",
+          "type": "array"
+        },
+        "sfx_category": {
+          "title": "Sfx Category",
+          "type": "string"
+        },
+        "sound_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Explicit sound id; if None the provider picks by category",
+          "title": "Sound Id"
+        }
+      },
+      "required": [
+        "event_type",
+        "sfx_category"
+      ],
+      "title": "MappingRule",
+      "type": "object"
+    },
+    "Modifier": {
+      "description": "Qualifiers that refine an event type (spec \u00a78 \"Modifiers\" column).",
+      "enum": [
+        "button",
+        "link",
+        "toggle",
+        "per_char",
+        "paste",
+        "heading",
+        "body",
+        "cut",
+        "fade",
+        "slide"
+      ],
+      "title": "Modifier",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Versioned container of mapping profiles.",
+  "properties": {
+    "default_profile": {
+      "title": "Default Profile",
+      "type": "string"
+    },
+    "profiles": {
+      "items": {
+        "$ref": "#/$defs/MappingProfile"
+      },
+      "title": "Profiles",
+      "type": "array"
+    },
+    "schema_version": {
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "default_profile",
+    "profiles"
+  ],
+  "title": "MappingConfig",
+  "type": "object"
+}

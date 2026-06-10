@@ -1,0 +1,72 @@
+# Auto-SFX dev environment: Redis (queue), MinIO (object storage), self-hosted Telegram
+# Bot API server (large-file transport — self-hosted from day one, roadmap C1).
+#
+#   docker compose up -d
+#
+# Redis and MinIO start with no secrets. The Bot API server needs TELEGRAM_API_ID /
+# TELEGRAM_API_HASH (from https://my.telegram.org) in your .env — see .env.example.
+
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${AUTOSFX_S3_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${AUTOSFX_S3_SECRET_KEY:-minioadmin}
+    ports:
+      - "9000:9000"   # S3 API
+      - "9001:9001"   # web console
+    volumes:
+      - minio-data:/data
+    # No service-level healthcheck: the `minio/minio` server image bundles no HTTP client
+    # (curl/wget) or `mc`, so any in-container probe is unreliable. Readiness is signalled
+    # instead by the `createbuckets` init job below (it retries until MinIO answers).
+
+  # One-shot init: create the app bucket, then exit. Acts as MinIO's readiness gate.
+  createbuckets:
+    image: minio/mc:latest
+    depends_on:
+      - minio
+    environment:
+      MINIO_ROOT_USER: ${AUTOSFX_S3_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${AUTOSFX_S3_SECRET_KEY:-minioadmin}
+      AUTOSFX_S3_BUCKET: ${AUTOSFX_S3_BUCKET:-autosfx}
+    entrypoint: >
+      /bin/sh -c "
+      until mc alias set local http://minio:9000 \"$$MINIO_ROOT_USER\" \"$$MINIO_ROOT_PASSWORD\"; do
+        echo 'waiting for minio...'; sleep 1;
+      done;
+      mc mb --ignore-existing local/\"$$AUTOSFX_S3_BUCKET\";
+      echo \"bucket ready: $$AUTOSFX_S3_BUCKET\";
+      "
+
+  telegram-bot-api:
+    image: aiogram/telegram-bot-api:latest
+    restart: unless-stopped
+    environment:
+      TELEGRAM_API_ID: ${TELEGRAM_API_ID:?set TELEGRAM_API_ID in .env (https://my.telegram.org)}
+      TELEGRAM_API_HASH: ${TELEGRAM_API_HASH:?set TELEGRAM_API_HASH in .env (https://my.telegram.org)}
+      TELEGRAM_LOCAL: "true"   # local mode: ~2 GB files + local file paths
+    ports:
+      - "8081:8081"
+    volumes:
+      - botapi-data:/var/lib/telegram-bot-api
+
+volumes:
+  redis-data:
+  minio-data:
+  botapi-data:

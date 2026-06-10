@@ -1,0 +1,15 @@
+{
+  "fixture": "no_cursor.mp4",
+  "description": "General video with no cursor. Graceful degradation: ZERO click events, transitions only.",
+  "fps": 30,
+  "events": [
+    {
+      "event_type": "scene_transition",
+      "modifiers": ["fade"],
+      "frame_idx": 75,
+      "pts_ms": 2500,
+      "confidence": 0.92,
+      "detector_source": "scene_detect"
+    }
+  ]
+}

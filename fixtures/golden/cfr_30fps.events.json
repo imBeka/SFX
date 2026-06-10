@@ -1,0 +1,31 @@
+{
+  "fixture": "cfr_30fps.mp4",
+  "description": "Constant 30 fps, four 3s color segments => hard cuts at 3s/6s/9s.",
+  "fps": 30,
+  "events": [
+    {
+      "event_type": "scene_transition",
+      "modifiers": ["cut"],
+      "frame_idx": 90,
+      "pts_ms": 3000,
+      "confidence": 1.0,
+      "detector_source": "scene_detect"
+    },
+    {
+      "event_type": "scene_transition",
+      "modifiers": ["cut"],
+      "frame_idx": 180,
+      "pts_ms": 6000,
+      "confidence": 1.0,
+      "detector_source": "scene_detect"
+    },
+    {
+      "event_type": "scene_transition",
+      "modifiers": ["cut"],
+      "frame_idx": 270,
+      "pts_ms": 9000,
+      "confidence": 1.0,
+      "detector_source": "scene_detect"
+    }
+  ]
+}

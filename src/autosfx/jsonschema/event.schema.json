@@ -1,0 +1,228 @@
+{
+  "$defs": {
+    "DetectorSource": {
+      "description": "Which detector emitted the event (drives confidence handling & debugging).",
+      "enum": [
+        "scene_detect",
+        "frame_diff_ocr",
+        "cursor_template",
+        "vlm"
+      ],
+      "title": "DetectorSource",
+      "type": "string"
+    },
+    "EventType": {
+      "description": "The on-screen event classes (spec \u00a74.1 / \u00a78).",
+      "enum": [
+        "click",
+        "typing",
+        "text_appears",
+        "scene_transition",
+        "modal_open",
+        "notification",
+        "hover"
+      ],
+      "title": "EventType",
+      "type": "string"
+    },
+    "LicenseInfo": {
+      "additionalProperties": false,
+      "description": "License terms for a single sound asset.\n\n`attribution` is required text that must accompany the output for some sources\n(e.g. Freesound CC-BY); `terms` is a short, human-readable license label.",
+      "properties": {
+        "attribution": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Attribution"
+        },
+        "license_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "License Id"
+        },
+        "source": {
+          "$ref": "#/$defs/LicenseSource"
+        },
+        "source_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Url"
+        },
+        "terms": {
+          "title": "Terms",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "terms"
+      ],
+      "title": "LicenseInfo",
+      "type": "object"
+    },
+    "LicenseSource": {
+      "description": "Where a sound asset originated. Mirrors the SFX provider tiers (spec \u00a77.5).",
+      "enum": [
+        "local_pack",
+        "elevenlabs",
+        "epidemic",
+        "freesound"
+      ],
+      "title": "LicenseSource",
+      "type": "string"
+    },
+    "Modifier": {
+      "description": "Qualifiers that refine an event type (spec \u00a78 \"Modifiers\" column).",
+      "enum": [
+        "button",
+        "link",
+        "toggle",
+        "per_char",
+        "paste",
+        "heading",
+        "body",
+        "cut",
+        "fade",
+        "slide"
+      ],
+      "title": "Modifier",
+      "type": "string"
+    },
+    "SfxResolution": {
+      "additionalProperties": false,
+      "description": "How an event was resolved to a concrete sound (filled by the mapping/render stage).",
+      "properties": {
+        "category": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Category"
+        },
+        "license": {
+          "$ref": "#/$defs/LicenseInfo"
+        },
+        "provider": {
+          "$ref": "#/$defs/LicenseSource"
+        },
+        "sound_id": {
+          "title": "Sound Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sound_id",
+        "provider",
+        "license"
+      ],
+      "title": "SfxResolution",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A single detected on-screen event with a frame-accurate timestamp.",
+  "properties": {
+    "confidence": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "detector_source": {
+      "$ref": "#/$defs/DetectorSource"
+    },
+    "event_type": {
+      "$ref": "#/$defs/EventType"
+    },
+    "frame_idx": {
+      "description": "Frame index in the normalized CFR stream",
+      "minimum": 0,
+      "title": "Frame Idx",
+      "type": "integer"
+    },
+    "modifiers": {
+      "items": {
+        "$ref": "#/$defs/Modifier"
+      },
+      "title": "Modifiers",
+      "type": "array"
+    },
+    "pts_ms": {
+      "description": "Presentation timestamp in milliseconds (VFR-safe)",
+      "minimum": 0,
+      "title": "Pts Ms",
+      "type": "integer"
+    },
+    "sfx_resolution": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SfxResolution"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "x": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Cursor/feedback x (px); None for global events",
+      "title": "X"
+    },
+    "y": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Cursor/feedback y (px); None for global events",
+      "title": "Y"
+    }
+  },
+  "required": [
+    "event_type",
+    "frame_idx",
+    "pts_ms",
+    "confidence",
+    "detector_source"
+  ],
+  "title": "Event",
+  "type": "object"
+}

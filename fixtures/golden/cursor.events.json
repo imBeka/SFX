@@ -1,0 +1,37 @@
+{
+  "fixture": "cursor.mp4",
+  "description": "Screen-recording style with a visible cursor sprite. Clicks + text-appearance expected.",
+  "fps": 30,
+  "events": [
+    {
+      "event_type": "click",
+      "modifiers": ["button"],
+      "x": 140,
+      "y": 110,
+      "frame_idx": 30,
+      "pts_ms": 1000,
+      "confidence": 0.9,
+      "detector_source": "cursor_template"
+    },
+    {
+      "event_type": "text_appears",
+      "modifiers": ["body"],
+      "x": 200,
+      "y": 180,
+      "frame_idx": 60,
+      "pts_ms": 2000,
+      "confidence": 0.75,
+      "detector_source": "frame_diff_ocr"
+    },
+    {
+      "event_type": "click",
+      "modifiers": ["link"],
+      "x": 260,
+      "y": 200,
+      "frame_idx": 120,
+      "pts_ms": 4000,
+      "confidence": 0.85,
+      "detector_source": "cursor_template"
+    }
+  ]
+}

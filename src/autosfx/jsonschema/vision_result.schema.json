@@ -1,0 +1,36 @@
+{
+  "additionalProperties": false,
+  "description": "A classifier verdict for one candidate.",
+  "properties": {
+    "confidence": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "label": {
+      "title": "Label",
+      "type": "string"
+    },
+    "raw": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Optional provider-native response",
+      "title": "Raw"
+    }
+  },
+  "required": [
+    "label",
+    "confidence"
+  ],
+  "title": "VisionResult",
+  "type": "object"
+}

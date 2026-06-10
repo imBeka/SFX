@@ -1,0 +1,23 @@
+{
+  "fixture": "vfr_sample.mp4",
+  "description": "Variable frame rate: true PTS does not equal frame_idx/fps. Exercises the P2 PTS resolver.",
+  "fps": "variable",
+  "events": [
+    {
+      "event_type": "scene_transition",
+      "modifiers": ["cut"],
+      "frame_idx": 30,
+      "pts_ms": 2000,
+      "confidence": 1.0,
+      "detector_source": "scene_detect"
+    },
+    {
+      "event_type": "scene_transition",
+      "modifiers": ["cut"],
+      "frame_idx": 75,
+      "pts_ms": 3487,
+      "confidence": 1.0,
+      "detector_source": "scene_detect"
+    }
+  ]
+}
