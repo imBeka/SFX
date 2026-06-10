@@ -12,6 +12,7 @@ Every field has a safe default or is optional, so importing config and construct
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -53,6 +54,28 @@ class Settings(BaseSettings):
     # ── Input limits (decision #4: ≤~2 min, ≤1080p) ───────────────────────────
     max_duration_seconds: int = 120
     max_resolution_height: int = 1080
+    max_file_size_mb: int = 200
+
+    # ── Queue / worker (Phase 1 transport) ────────────────────────────────────
+    queue_namespace: str = "autosfx"
+    worker_concurrency: int = Field(default=2, ge=1)
+    max_retries: int = Field(default=3, ge=0)
+    retry_backoff_seconds: float = Field(default=2.0, ge=0.0)
+    progress_min_interval_seconds: float = Field(default=1.0, ge=0.0)
+
+    # ── Per-user rate limiting (ingress) ──────────────────────────────────────
+    user_max_concurrent_jobs: int = Field(default=1, ge=1)
+    user_rate_limit_per_minute: int = Field(default=3, ge=1)
+
+    # ── Object storage lifecycle ──────────────────────────────────────────────
+    object_ttl_days: int = Field(default=1, ge=1)
+
+    # ── Media (ffprobe / ffmpeg) ──────────────────────────────────────────────
+    # "local": call the ffmpeg/ffprobe binaries directly (worker image ships them).
+    # "docker": wrap each call in `docker run <image>` (host dev with no local ffmpeg).
+    ffmpeg_mode: Literal["local", "docker"] = "docker"
+    ffmpeg_docker_image: str = "jrottenberg/ffmpeg:6.1-alpine"
+    normalize_target_fps: int = Field(default=30, ge=1)
 
 
 @lru_cache(maxsize=1)

@@ -66,6 +66,53 @@ services:
     volumes:
       - botapi-data:/var/lib/telegram-bot-api
 
+  # ── Application (Phase 1): aiogram gateway + processing worker ───────────────
+  # Both run the same image (built from ./Dockerfile) and differ only by command.
+  bot:
+    build: .
+    restart: unless-stopped
+    command: ["python", "-m", "autosfx.bot"]
+    depends_on:
+      redis:
+        condition: service_healthy
+      telegram-bot-api:
+        condition: service_started
+    environment:
+      AUTOSFX_BOT_TOKEN: ${AUTOSFX_BOT_TOKEN:?set AUTOSFX_BOT_TOKEN in .env (from @BotFather)}
+      AUTOSFX_BOT_API_BASE_URL: http://telegram-bot-api:8081
+      AUTOSFX_REDIS_URL: redis://redis:6379/0
+      AUTOSFX_S3_ENDPOINT: minio:9000
+      AUTOSFX_S3_ACCESS_KEY: ${AUTOSFX_S3_ACCESS_KEY:-minioadmin}
+      AUTOSFX_S3_SECRET_KEY: ${AUTOSFX_S3_SECRET_KEY:-minioadmin}
+      AUTOSFX_S3_BUCKET: ${AUTOSFX_S3_BUCKET:-autosfx}
+
+  worker:
+    build: .
+    restart: unless-stopped
+    command: ["python", "-m", "autosfx.worker"]
+    # The local Bot API server reports absolute paths under /var/lib/telegram-bot-api; mount
+    # its data volume (read-only) so the worker can read downloaded files directly.
+    volumes:
+      - botapi-data:/var/lib/telegram-bot-api:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+      createbuckets:
+        condition: service_completed_successfully  # MinIO readiness gate
+      telegram-bot-api:
+        condition: service_started
+    environment:
+      AUTOSFX_BOT_TOKEN: ${AUTOSFX_BOT_TOKEN:?set AUTOSFX_BOT_TOKEN in .env (from @BotFather)}
+      AUTOSFX_BOT_API_BASE_URL: http://telegram-bot-api:8081
+      AUTOSFX_REDIS_URL: redis://redis:6379/0
+      AUTOSFX_S3_ENDPOINT: minio:9000
+      AUTOSFX_S3_ACCESS_KEY: ${AUTOSFX_S3_ACCESS_KEY:-minioadmin}
+      AUTOSFX_S3_SECRET_KEY: ${AUTOSFX_S3_SECRET_KEY:-minioadmin}
+      AUTOSFX_S3_BUCKET: ${AUTOSFX_S3_BUCKET:-autosfx}
+      # ffmpeg/ffprobe are inside the image, so use them directly (not docker-in-docker).
+      AUTOSFX_FFMPEG_MODE: local
+      AUTOSFX_WORKER_CONCURRENCY: ${AUTOSFX_WORKER_CONCURRENCY:-2}
+
 volumes:
   redis-data:
   minio-data:
