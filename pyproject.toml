@@ -12,6 +12,10 @@ dependencies = [
     "minio>=7.2",
     "structlog>=24.4",
     "aiogram>=3.13",
+    "numpy>=1.26",
+    "opencv-python-headless>=4.10",
+    # <0.7: 0.7 hard-depends on opencv-python (GUI build); 0.6.x lets us supply headless.
+    "scenedetect>=0.6.4,<0.7",
 ]
 
 [dependency-groups]

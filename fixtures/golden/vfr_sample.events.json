@@ -1,6 +1,6 @@
 {
   "fixture": "vfr_sample.mp4",
-  "description": "Variable frame rate: true PTS does not equal frame_idx/fps. Exercises the P2 PTS resolver.",
+  "description": "Variable frame rate (15/30/24 fps segments): true PTS != frame_idx/fps. Cuts at frame 30 (red->blue) and frame 75 (blue->green); PTS measured with ffprobe -show_frames.",
   "fps": "variable",
   "events": [
     {
@@ -15,7 +15,7 @@
       "event_type": "scene_transition",
       "modifiers": ["cut"],
       "frame_idx": 75,
-      "pts_ms": 3487,
+      "pts_ms": 3500,
       "confidence": 1.0,
       "detector_source": "scene_detect"
     }
