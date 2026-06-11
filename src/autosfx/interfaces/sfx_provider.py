@@ -29,6 +29,15 @@ class AudioRef(BaseModel):
     duration_ms: int | None = Field(default=None, ge=0)
     sample_rate: int | None = Field(default=None, gt=0)
     content_type: str | None = None
+    # Sustained-cue render hints (interval/diegetic events); defaults reproduce one-shot behavior.
+    target_duration_ms: int | None = Field(
+        default=None, ge=0, description="Place/loop/pad to this duration; None = one-shot"
+    )
+    loop: bool = False
+    duck: bool = False
+    gain_db: float | None = None
+    fade_in_ms: int | None = Field(default=None, ge=0)
+    fade_out_ms: int | None = Field(default=None, ge=0)
 
 
 class SfxResolutionResult(BaseModel):

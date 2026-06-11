@@ -13,7 +13,41 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+class VideoSegmentRef(BaseModel):
+    """A reference to a time-bounded video segment for temporal captioning (spec §15.7)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    storage_key: str = Field(description="Object-store key (or path) for the source video")
+    start_ms: int = Field(ge=0, description="Segment start (ms) in the normalized stream")
+    end_ms: int = Field(ge=0, description="Segment end (ms) in the normalized stream")
+
+    @model_validator(mode="after")
+    def _check_bounds(self) -> VideoSegmentRef:
+        if self.end_ms < self.start_ms:
+            raise ValueError("end_ms must be >= start_ms")
+        return self
+
+
+class CaptionEvent(BaseModel):
+    """One timestamped diegetic caption from the temporal captioner (PF → P3 boundary)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    taxonomy_tag: str = Field(description="AudioSet-style class (e.g. water_pour, footsteps)")
+    start_ms: int = Field(ge=0, description="Caption onset (ms)")
+    end_ms: int = Field(ge=0, description="Caption offset (ms)")
+    description: str = Field(description="Caption text; the generation prompt for ElevenLabs")
+    confidence: float = Field(ge=0.0, le=1.0)
+
+    @model_validator(mode="after")
+    def _check_bounds(self) -> CaptionEvent:
+        if self.end_ms < self.start_ms:
+            raise ValueError("end_ms must be >= start_ms")
+        return self
 
 
 class FrameWindow(BaseModel):
@@ -50,9 +84,14 @@ class VisionProvider(ABC):
         """Return a `{label, confidence}` verdict for the candidate `frame`."""
         raise NotImplementedError
 
+    @abstractmethod
+    async def caption_segment(self, segment: VideoSegmentRef, prompt: str) -> list[CaptionEvent]:
+        """Return timestamped diegetic captions for a video `segment` (Foley path, spec §15.7)."""
+        raise NotImplementedError
+
 
 class StubVisionProvider(VisionProvider):
-    """Phase 0 placeholder returning a deterministic 'unclassified' verdict."""
+    """Phase 0 placeholder returning deterministic empty/'unclassified' verdicts."""
 
     name = "stub_vision"
 
@@ -61,5 +100,15 @@ class StubVisionProvider(VisionProvider):
     ) -> VisionResult:
         return VisionResult(label="unclassified", confidence=0.0)
 
+    async def caption_segment(self, segment: VideoSegmentRef, prompt: str) -> list[CaptionEvent]:
+        return []
 
-__all__ = ["FrameWindow", "StubVisionProvider", "VisionProvider", "VisionResult"]
+
+__all__ = [
+    "CaptionEvent",
+    "FrameWindow",
+    "StubVisionProvider",
+    "VideoSegmentRef",
+    "VisionProvider",
+    "VisionResult",
+]

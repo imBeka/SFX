@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 
 import pytest
+from pydantic import ValidationError
 
 from autosfx.interfaces.sfx_provider import (
     SFXProvider,
@@ -12,7 +13,9 @@ from autosfx.interfaces.sfx_provider import (
     StubLocalProvider,
 )
 from autosfx.interfaces.vision_provider import (
+    CaptionEvent,
     StubVisionProvider,
+    VideoSegmentRef,
     VisionProvider,
     VisionResult,
 )
@@ -59,3 +62,35 @@ def test_stub_vision_returns_result() -> None:
     result = asyncio.run(StubVisionProvider().classify("frame://1", None, "is this a modal?"))
     assert isinstance(result, VisionResult)
     assert 0.0 <= result.confidence <= 1.0
+
+
+def test_stub_vision_caption_segment_returns_empty() -> None:
+    segment = VideoSegmentRef(storage_key="video://1", start_ms=0, end_ms=2000)
+    captions = asyncio.run(
+        StubVisionProvider().caption_segment(segment, "describe diegetic sounds")
+    )
+    assert captions == []
+
+
+def test_caption_event_round_trip() -> None:
+    caption = CaptionEvent(
+        taxonomy_tag="footsteps",
+        start_ms=1000,
+        end_ms=1800,
+        description="footsteps on wood",
+        confidence=0.7,
+    )
+    assert CaptionEvent.model_validate_json(caption.model_dump_json()) == caption
+
+
+def test_segment_and_caption_reject_inverted_bounds() -> None:
+    with pytest.raises(ValidationError):
+        VideoSegmentRef(storage_key="video://1", start_ms=2000, end_ms=1000)
+    with pytest.raises(ValidationError):
+        CaptionEvent(
+            taxonomy_tag="footsteps",
+            start_ms=2000,
+            end_ms=1000,
+            description="x",
+            confidence=0.5,
+        )

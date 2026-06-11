@@ -1,0 +1,43 @@
+{
+  "additionalProperties": false,
+  "description": "One timestamped diegetic caption from the temporal captioner (PF \u2192 P3 boundary).",
+  "properties": {
+    "confidence": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "description": {
+      "description": "Caption text; the generation prompt for ElevenLabs",
+      "title": "Description",
+      "type": "string"
+    },
+    "end_ms": {
+      "description": "Caption offset (ms)",
+      "minimum": 0,
+      "title": "End Ms",
+      "type": "integer"
+    },
+    "start_ms": {
+      "description": "Caption onset (ms)",
+      "minimum": 0,
+      "title": "Start Ms",
+      "type": "integer"
+    },
+    "taxonomy_tag": {
+      "description": "AudioSet-style class (e.g. water_pour, footsteps)",
+      "title": "Taxonomy Tag",
+      "type": "string"
+    }
+  },
+  "required": [
+    "taxonomy_tag",
+    "start_ms",
+    "end_ms",
+    "description",
+    "confidence"
+  ],
+  "title": "CaptionEvent",
+  "type": "object"
+}

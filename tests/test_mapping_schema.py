@@ -6,7 +6,12 @@ import pytest
 from pydantic import ValidationError
 
 from autosfx.schemas.event import EventType, Modifier
-from autosfx.schemas.mapping import MappingConfig, MappingProfile, MappingRule
+from autosfx.schemas.mapping import (
+    MappingConfig,
+    MappingProfile,
+    MappingRule,
+    ResolutionMode,
+)
 
 
 def _profile() -> MappingProfile:
@@ -58,3 +63,26 @@ def test_get_unknown_profile_raises() -> None:
     cfg = MappingConfig(default_profile="minimal", profiles=[_profile()])
     with pytest.raises(KeyError):
         cfg.get_profile("nope")
+
+
+def test_default_mix_is_subtle_accents() -> None:
+    profile = _profile()
+    assert profile.mix.mix_mode == "accents"
+    assert profile.mix.duck is True
+
+
+def test_resolve_tag_matches_diegetic_rule() -> None:
+    profile = MappingProfile(
+        name="foley",
+        rules=[
+            MappingRule(
+                event_type=EventType.FOLEY,
+                taxonomy_tag="water_pour",
+                sfx_category="liquid",
+                resolution_mode=ResolutionMode.GENERATE,
+            ),
+        ],
+    )
+    rule = profile.resolve_tag("water_pour")
+    assert rule is not None and rule.resolution_mode is ResolutionMode.GENERATE
+    assert profile.resolve_tag("footsteps") is None

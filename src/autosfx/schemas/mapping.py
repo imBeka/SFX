@@ -11,13 +11,37 @@ resolution, not detection logic, so it belongs to the frozen contract.
 
 from __future__ import annotations
 
+from enum import StrEnum
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from autosfx.schemas.event import EventType, Modifier
 
 
+class ResolutionMode(StrEnum):
+    """How a rule's tag is sourced to a concrete sound (spec §15.2)."""
+
+    LIBRARY = "library"  # local pack / partner library lookup
+    GENERATE = "generate"  # generated cue (ElevenLabs Text-to-SFX)
+
+
+class MixSettings(BaseModel):
+    """Per-profile render/mix settings (realism = profiles; default subtle accents)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mix_mode: Literal["accents", "full"] = Field(
+        default="accents",
+        description="'accents' = subtle SFX over original audio; 'full' = foregrounded mix",
+    )
+    duck: bool = Field(default=True, description="Sidechain-duck original audio under cues")
+    duck_db: float = Field(default=-12.0, description="Ducking attenuation applied to the bed (dB)")
+    sidechain: bool = Field(default=False, description="Use sidechain compression for ducking")
+
+
 class MappingRule(BaseModel):
-    """One mapping entry: (event_type + optional modifiers) → an SFX category/sound."""
+    """One mapping entry: (event_type + optional modifiers, or taxonomy_tag) → an SFX source."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -26,10 +50,18 @@ class MappingRule(BaseModel):
         default_factory=list,
         description="Modifiers this rule matches; empty = default rule for the event type",
     )
+    taxonomy_tag: str | None = Field(
+        default=None,
+        description="AudioSet-style class matched for diegetic events; None = symbolic rule",
+    )
     sfx_category: str
     sound_id: str | None = Field(
         default=None,
         description="Explicit sound id; if None the provider picks by category",
+    )
+    resolution_mode: ResolutionMode = Field(
+        default=ResolutionMode.LIBRARY,
+        description="Route this tag to a library lookup or a generated cue",
     )
 
 
@@ -41,6 +73,7 @@ class MappingProfile(BaseModel):
     name: str
     description: str | None = None
     rules: list[MappingRule]
+    mix: MixSettings = Field(default_factory=MixSettings)
 
     def resolve(
         self, event_type: EventType, modifiers: list[Modifier] | None = None
@@ -63,6 +96,17 @@ class MappingProfile(BaseModel):
             if len(need) > best_score:
                 best, best_score = rule, len(need)
         return best
+
+    def resolve_tag(self, taxonomy_tag: str) -> MappingRule | None:
+        """Return the rule matching a diegetic event's `taxonomy_tag`, or None.
+
+        Exact-tag match (mirrors `resolve` for symbolic events); the earliest matching rule wins.
+        """
+
+        for rule in self.rules:
+            if rule.taxonomy_tag is not None and rule.taxonomy_tag == taxonomy_tag:
+                return rule
+        return None
 
 
 class MappingConfig(BaseModel):
@@ -95,4 +139,10 @@ class MappingConfig(BaseModel):
         raise KeyError(f"unknown mapping profile: {target!r}")
 
 
-__all__ = ["MappingConfig", "MappingProfile", "MappingRule"]
+__all__ = [
+    "MappingConfig",
+    "MappingProfile",
+    "MappingRule",
+    "MixSettings",
+    "ResolutionMode",
+]

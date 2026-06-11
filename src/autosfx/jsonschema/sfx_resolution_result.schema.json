@@ -16,6 +16,11 @@
           "default": null,
           "title": "Content Type"
         },
+        "duck": {
+          "default": false,
+          "title": "Duck",
+          "type": "boolean"
+        },
         "duration_ms": {
           "anyOf": [
             {
@@ -28,6 +33,49 @@
           ],
           "default": null,
           "title": "Duration Ms"
+        },
+        "fade_in_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fade In Ms"
+        },
+        "fade_out_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fade Out Ms"
+        },
+        "gain_db": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gain Db"
+        },
+        "loop": {
+          "default": false,
+          "title": "Loop",
+          "type": "boolean"
         },
         "ref": {
           "title": "Ref",
@@ -45,6 +93,20 @@
           ],
           "default": null,
           "title": "Sample Rate"
+        },
+        "target_duration_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Place/loop/pad to this duration; None = one-shot",
+          "title": "Target Duration Ms"
         }
       },
       "required": [

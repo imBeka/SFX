@@ -5,7 +5,13 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from autosfx.schemas.event import DetectorSource, Event, EventType, Modifier
+from autosfx.schemas.event import (
+    DetectorSource,
+    Event,
+    EventFamily,
+    EventType,
+    Modifier,
+)
 
 
 def test_valid_scene_transition() -> None:
@@ -19,6 +25,41 @@ def test_valid_scene_transition() -> None:
     )
     assert event.pts_ms == 3000
     assert event.x is None  # global event has no location
+    assert event.event_family is EventFamily.SYMBOLIC  # default preserves point-event behavior
+    assert event.end_pts_ms is None  # point event
+
+
+def test_valid_diegetic_foley_interval() -> None:
+    event = Event(
+        event_type=EventType.FOLEY,
+        event_family=EventFamily.DIEGETIC,
+        frame_idx=120,
+        pts_ms=4000,
+        end_frame_idx=180,
+        end_pts_ms=6000,
+        intensity=0.7,
+        taxonomy_tag="water_pour",
+        description="a glass of water being poured",
+        confidence=0.82,
+        detector_source=DetectorSource.VLM_CAPTION,
+    )
+    restored = Event.model_validate_json(event.model_dump_json())
+    assert restored == event
+    assert restored.taxonomy_tag == "water_pour"
+    assert restored.end_pts_ms == 6000
+
+
+def test_interval_end_before_start_rejected() -> None:
+    with pytest.raises(ValidationError):
+        Event(
+            event_type=EventType.FOLEY,
+            event_family=EventFamily.DIEGETIC,
+            frame_idx=180,
+            pts_ms=6000,
+            end_pts_ms=4000,
+            confidence=0.5,
+            detector_source=DetectorSource.VLM_CAPTION,
+        )
 
 
 def test_valid_click_with_location() -> None:

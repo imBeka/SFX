@@ -13,7 +13,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from autosfx.interfaces.sfx_provider import SfxResolutionResult
-from autosfx.interfaces.vision_provider import VisionResult
+from autosfx.interfaces.vision_provider import CaptionEvent, VideoSegmentRef, VisionResult
 from autosfx.schemas.event import Event
 from autosfx.schemas.job import Job
 from autosfx.schemas.mapping import MappingConfig
@@ -22,10 +22,12 @@ OUTPUT_DIR = Path(__file__).resolve().parent.parent / "jsonschema"
 
 # Schema name → model. These are the externally meaningful contract roots.
 MODELS: dict[str, type[BaseModel]] = {
+    "caption_event": CaptionEvent,
     "event": Event,
     "job": Job,
     "mapping_config": MappingConfig,
     "sfx_resolution_result": SfxResolutionResult,
+    "video_segment_ref": VideoSegmentRef,
     "vision_result": VisionResult,
 }
 
