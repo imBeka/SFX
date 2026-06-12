@@ -84,35 +84,6 @@ def test_video_with_audio_stream() -> None:
     assert info.has_audio is True
 
 
-def test_rotation_from_tags() -> None:
-    data = {
-        "streams": [{"codec_type": "video", "width": 1920, "height": 1080, "tags": {"rotate": "90"}}],
-        "format": {"duration": "1.0"},
-    }
-    assert parse_probe_json(data).rotation == 90
-
-
-def test_rotation_from_side_data_display_matrix() -> None:
-    data = {
-        "streams": [{
-            "codec_type": "video",
-            "width": 1920,
-            "height": 1080,
-            "side_data_list": [{"side_data_type": "Display Matrix", "rotation": -90}],
-        }],
-        "format": {"duration": "1.0"},
-    }
-    assert parse_probe_json(data).rotation == 90
-
-
-def test_rotation_defaults_to_zero() -> None:
-    data = {
-        "streams": [{"codec_type": "video", "width": 1920, "height": 1080}],
-        "format": {"duration": "1.0"},
-    }
-    assert parse_probe_json(data).rotation == 0
-
-
 def test_zero_denominator_fraction_is_none() -> None:
     data = {
         "streams": [

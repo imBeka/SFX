@@ -28,37 +28,6 @@ def test_local_normalize_cmd_forces_cfr() -> None:
     assert cmd[-1].endswith("/out/b.mp4")
 
 
-def test_local_normalize_cmd_includes_scale_filter() -> None:
-    cmd = FfmpegRunner(mode="local").build_normalize_cmd("/in/a.mp4", "/out/b.mp4", 30)
-    assert "-vf" in cmd
-    vf = cmd[cmd.index("-vf") + 1]
-    assert "scale=trunc(iw/2)*2:trunc(ih/2)*2" in vf
-
-
-def test_local_normalize_cmd_rotation_90_prepends_transpose() -> None:
-    cmd = FfmpegRunner(mode="local").build_normalize_cmd("/in/a.mp4", "/out/b.mp4", 30, rotation=90)
-    vf = cmd[cmd.index("-vf") + 1]
-    assert vf == "transpose=1,scale=trunc(iw/2)*2:trunc(ih/2)*2"
-
-
-def test_local_normalize_cmd_rotation_270_prepends_transpose() -> None:
-    cmd = FfmpegRunner(mode="local").build_normalize_cmd("/in/a.mp4", "/out/b.mp4", 30, rotation=270)
-    vf = cmd[cmd.index("-vf") + 1]
-    assert vf == "transpose=2,scale=trunc(iw/2)*2:trunc(ih/2)*2"
-
-
-def test_local_normalize_cmd_rotation_180_prepends_flip() -> None:
-    cmd = FfmpegRunner(mode="local").build_normalize_cmd("/in/a.mp4", "/out/b.mp4", 30, rotation=180)
-    vf = cmd[cmd.index("-vf") + 1]
-    assert vf == "hflip,vflip,scale=trunc(iw/2)*2:trunc(ih/2)*2"
-
-
-def test_local_normalize_cmd_rotation_0_no_transpose() -> None:
-    cmd = FfmpegRunner(mode="local").build_normalize_cmd("/in/a.mp4", "/out/b.mp4", 30, rotation=0)
-    vf = cmd[cmd.index("-vf") + 1]
-    assert vf == "scale=trunc(iw/2)*2:trunc(ih/2)*2"
-
-
 def test_docker_normalize_mounts_both_dirs() -> None:
     cmd = FfmpegRunner(mode="docker").build_normalize_cmd("/in/a.mp4", "/out/b.mp4", 24)
     assert "/in:/in" in cmd

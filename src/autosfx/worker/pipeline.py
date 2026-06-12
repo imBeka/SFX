@@ -137,11 +137,7 @@ class Pipeline:
             await reporter.update("📤 Sending your result…", force=True)
             if job.chat_id is not None:
                 await self._transport.send_video(
-                    job.chat_id,
-                    norm_path,
-                    caption=_PLACEHOLDER_CAPTION,
-                    width=info.width,
-                    height=info.height,
+                    job.chat_id, norm_path, caption=_PLACEHOLDER_CAPTION
                 )
 
             # ── DONE ──────────────────────────────────────────────────────────

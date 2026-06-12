@@ -36,7 +36,6 @@ class MediaInfo(BaseModel):
     nb_frames: int | None = None
     video_codec: str | None = None
     audio_codec: str | None = None
-    rotation: int = 0  # degrees CW to rotate for correct display (0/90/180/270)
 
     @property
     def has_audio(self) -> bool:
@@ -89,19 +88,6 @@ def parse_probe_json(data: dict[str, Any]) -> MediaInfo:
 
     duration_s = _parse_fraction(video.get("duration")) or _parse_fraction(fmt.get("duration"))
 
-    rotation = 0
-    rotate_tag = _to_int(video.get("tags", {}).get("rotate"))
-    if rotate_tag is not None:
-        rotation = rotate_tag % 360
-    else:
-        for sd in video.get("side_data_list", []):
-            if sd.get("side_data_type") == "Display Matrix":
-                try:
-                    rotation = int(-float(sd["rotation"])) % 360
-                except (KeyError, TypeError, ValueError):
-                    pass
-                break
-
     return MediaInfo(
         width=_to_int(video.get("width")),
         height=_to_int(video.get("height")),
@@ -112,7 +98,6 @@ def parse_probe_json(data: dict[str, Any]) -> MediaInfo:
         nb_frames=_to_int(video.get("nb_frames")),
         video_codec=video.get("codec_name"),
         audio_codec=audio_codec,
-        rotation=rotation,
     )
 
 

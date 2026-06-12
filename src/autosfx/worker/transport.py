@@ -21,15 +21,7 @@ class Transport(Protocol):
 
     async def download(self, file_id: str, dest_path: str) -> None: ...
 
-    async def send_video(
-        self,
-        chat_id: int,
-        path: str,
-        *,
-        caption: str | None = None,
-        width: int | None = None,
-        height: int | None = None,
-    ) -> Any: ...
+    async def send_video(self, chat_id: int, path: str, *, caption: str | None = None) -> Any: ...
 
     async def send_message(self, chat_id: int, text: str) -> Any: ...
 
@@ -50,18 +42,8 @@ class AiogramTransport:
         except Exception as exc:
             raise TransportError(f"download failed: {exc}") from exc
 
-    async def send_video(
-        self,
-        chat_id: int,
-        path: str,
-        *,
-        caption: str | None = None,
-        width: int | None = None,
-        height: int | None = None,
-    ) -> Any:
-        return await self._bot.send_video(
-            chat_id, FSInputFile(path), caption=caption, width=width, height=height
-        )
+    async def send_video(self, chat_id: int, path: str, *, caption: str | None = None) -> Any:
+        return await self._bot.send_video(chat_id, FSInputFile(path), caption=caption)
 
     async def send_message(self, chat_id: int, text: str) -> Any:
         return await self._bot.send_message(chat_id, text)
