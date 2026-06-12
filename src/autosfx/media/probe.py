@@ -35,6 +35,11 @@ class MediaInfo(BaseModel):
     duration_ms: int | None = None
     nb_frames: int | None = None
     video_codec: str | None = None
+    audio_codec: str | None = None
+
+    @property
+    def has_audio(self) -> bool:
+        return self.audio_codec is not None
 
 
 def _parse_fraction(value: str | None) -> float | None:
@@ -66,12 +71,15 @@ def parse_probe_json(data: dict[str, Any]) -> MediaInfo:
 
     streams = data.get("streams") or []
     video = next((s for s in streams if s.get("codec_type") == "video"), None)
+    audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    audio_codec = audio.get("codec_name") if audio else None
     fmt = data.get("format") or {}
 
     if video is None:
         duration_s = _parse_fraction(fmt.get("duration"))
         return MediaInfo(
             duration_ms=round(duration_s * 1000) if duration_s is not None else None,
+            audio_codec=audio_codec,
         )
 
     avg_fps = _parse_fraction(video.get("avg_frame_rate"))
@@ -89,6 +97,7 @@ def parse_probe_json(data: dict[str, Any]) -> MediaInfo:
         duration_ms=round(duration_s * 1000) if duration_s is not None else None,
         nb_frames=_to_int(video.get("nb_frames")),
         video_codec=video.get("codec_name"),
+        audio_codec=audio_codec,
     )
 
 

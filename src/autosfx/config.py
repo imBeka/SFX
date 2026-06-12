@@ -77,6 +77,10 @@ class Settings(BaseSettings):
     ffmpeg_docker_image: str = "jrottenberg/ffmpeg:6.1-alpine"
     normalize_target_fps: int = Field(default=30, ge=1)
 
+    # ── SFX (render / mapping) ────────────────────────────────────────────────
+    # None = the pack bundled with the package (src/autosfx/sfx/assets/pack).
+    sfx_pack_dir: str | None = None
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:

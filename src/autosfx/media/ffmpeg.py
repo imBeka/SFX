@@ -73,6 +73,11 @@ class FfmpegRunner:
         ]
         return self._wrap("ffmpeg", args, mount_paths=[src, dst])
 
+    def build_render_cmd(self, args: list[str], *, paths: list[str]) -> list[str]:
+        """Wrap a fully composed ffmpeg arg list; `paths` = every input/output file to mount."""
+
+        return self._wrap("ffmpeg", args, mount_paths=[os.path.abspath(p) for p in paths])
+
     def _wrap(self, tool: str, args: list[str], *, mount_paths: list[str]) -> list[str]:
         if self._mode == "local":
             return [tool, *args]

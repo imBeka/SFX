@@ -48,12 +48,40 @@ def test_vfr_detected() -> None:
 
 
 def test_audio_only_has_no_dimensions() -> None:
-    data = {"streams": [{"codec_type": "audio"}], "format": {"duration": "1.5"}}
+    data = {
+        "streams": [{"codec_type": "audio", "codec_name": "aac"}],
+        "format": {"duration": "1.5"},
+    }
     info = parse_probe_json(data)
     assert info.width is None
     assert info.height is None
     assert info.duration_ms == 1500
     assert info.is_vfr is False
+    assert info.audio_codec == "aac"
+    assert info.has_audio is True
+
+
+def test_video_without_audio_stream() -> None:
+    data = {
+        "streams": [{"codec_type": "video", "width": 640, "height": 360}],
+        "format": {"duration": "2.0"},
+    }
+    info = parse_probe_json(data)
+    assert info.audio_codec is None
+    assert info.has_audio is False
+
+
+def test_video_with_audio_stream() -> None:
+    data = {
+        "streams": [
+            {"codec_type": "video", "width": 640, "height": 360},
+            {"codec_type": "audio", "codec_name": "aac"},
+        ],
+        "format": {"duration": "2.0"},
+    }
+    info = parse_probe_json(data)
+    assert info.audio_codec == "aac"
+    assert info.has_audio is True
 
 
 def test_zero_denominator_fraction_is_none() -> None:
