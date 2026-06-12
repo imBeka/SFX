@@ -65,7 +65,15 @@ class FakeTransport:
             fh.write(b"FAKEVIDEO")
         self.downloads.append((file_id, dest_path))
 
-    async def send_video(self, chat_id: int, path: str, *, caption: str | None = None) -> Any:
+    async def send_video(
+        self,
+        chat_id: int,
+        path: str,
+        *,
+        caption: str | None = None,
+        width: int | None = None,
+        height: int | None = None,
+    ) -> Any:
         self.sent_videos.append((chat_id, path, caption))
         return SimpleNamespace(message_id=-1)
 
