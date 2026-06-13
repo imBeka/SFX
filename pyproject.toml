@@ -16,6 +16,9 @@ dependencies = [
     "opencv-python-headless>=4.10",
     # <0.7: 0.7 hard-depends on opencv-python (GUI build); 0.6.x lets us supply headless.
     "scenedetect>=0.6.4,<0.7",
+    # PF — diegetic Foley layer: Gemini temporal captioning + ElevenLabs Text-to-SFX.
+    "google-genai>=1.16",
+    "httpx>=0.27",
 ]
 
 [dependency-groups]

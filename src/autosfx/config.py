@@ -12,10 +12,13 @@ Every field has a safe default or is optional, so importing config and construct
 from __future__ import annotations
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_DEFAULT_SFX_GEN_CACHE_DIR = str(Path.home() / ".cache" / "autosfx" / "sfx-gen")
 
 
 class Settings(BaseSettings):
@@ -50,6 +53,8 @@ class Settings(BaseSettings):
     # ── Providers (optional; unused in Phase 0) ───────────────────────────────
     gemini_api_key: str | None = None
     elevenlabs_api_key: str | None = None
+    # Gemini model for the PF temporal video captioner (overridable per deployment).
+    gemini_model: str = "gemini-2.5-flash"
 
     # ── Input limits (decision #4: ≤~2 min, ≤1080p) ───────────────────────────
     max_duration_seconds: int = 120
@@ -80,6 +85,9 @@ class Settings(BaseSettings):
     # ── SFX (render / mapping) ────────────────────────────────────────────────
     # None = the pack bundled with the package (src/autosfx/sfx/assets/pack).
     sfx_pack_dir: str | None = None
+    # On-disk cache for generated (ElevenLabs) cues, keyed by prompt+duration hash, so
+    # repeated jobs never re-bill the same cue. Persistent (survives reboots) by default.
+    sfx_gen_cache_dir: str = _DEFAULT_SFX_GEN_CACHE_DIR
 
 
 @lru_cache(maxsize=1)

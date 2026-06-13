@@ -12,14 +12,10 @@ from pathlib import Path
 
 from autosfx.errors import ErrorCode, ProviderError
 from autosfx.interfaces.sfx_provider import AudioRef, SFXProvider, SfxResolutionResult
-from autosfx.schemas.event import Event, EventFamily
+from autosfx.schemas.event import Event
 from autosfx.schemas.mapping import MappingProfile, MappingRule
 from autosfx.sfx.pack import BUNDLED_PACK_DIR, PackManifest, SoundEntry, load_pack
-
-# Sustained-cue defaults applied when building the AudioRef for interval events.
-_DEFAULT_FADE_IN_MS = 30
-_DEFAULT_FADE_OUT_MS = 120
-_SUSTAINED_THRESHOLD_MS = 500  # cues at least this long duck the original audio
+from autosfx.sfx.resolution import DEFAULT_FADE_IN_MS, DEFAULT_FADE_OUT_MS, cue_hints, find_rule
 
 _GENERATE_FALLBACK_CATEGORY = "foley_generic"
 
@@ -40,7 +36,7 @@ class LocalProvider(SFXProvider):
             self._by_category.setdefault(entry.category, []).append(entry)
 
     async def resolve(self, event: Event, profile: MappingProfile) -> SfxResolutionResult:
-        rule = self._find_rule(event, profile)
+        rule = find_rule(event, profile)
         if rule is None:
             raise ProviderError(
                 f"no mapping rule for event_type={event.event_type.value!r} "
@@ -63,13 +59,6 @@ class LocalProvider(SFXProvider):
             category=entry.category,
         )
 
-    def _find_rule(self, event: Event, profile: MappingProfile) -> MappingRule | None:
-        if event.event_family is EventFamily.DIEGETIC and event.taxonomy_tag:
-            rule = profile.resolve_tag(event.taxonomy_tag)
-            if rule is not None:
-                return rule
-        return profile.resolve(event.event_type, event.modifiers)
-
     def _find_sound(self, rule: MappingRule) -> SoundEntry | None:
         if rule.sound_id is not None:
             entry = self._by_id.get(rule.sound_id)
@@ -83,17 +72,14 @@ class LocalProvider(SFXProvider):
         return fallback[0] if fallback else None
 
     def _build_audio_ref(self, event: Event, entry: SoundEntry) -> AudioRef:
-        target_duration_ms: int | None = None
+        target_duration_ms, duck = cue_hints(event)
         loop = False
         fade_in_ms: int | None = None
         fade_out_ms: int | None = None
         if event.end_pts_ms is not None:
-            target_duration_ms = event.end_pts_ms - event.pts_ms
             loop = entry.loopable
-            fade_in_ms = _DEFAULT_FADE_IN_MS
-            fade_out_ms = _DEFAULT_FADE_OUT_MS
-        sustained = target_duration_ms is not None and target_duration_ms >= _SUSTAINED_THRESHOLD_MS
-        duck = sustained or event.event_family is EventFamily.DIEGETIC
+            fade_in_ms = DEFAULT_FADE_IN_MS
+            fade_out_ms = DEFAULT_FADE_OUT_MS
         return AudioRef(
             ref=str((self._pack_dir / entry.file).resolve()),
             duration_ms=entry.duration_ms,

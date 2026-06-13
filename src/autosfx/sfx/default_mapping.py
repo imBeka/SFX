@@ -8,6 +8,7 @@ library for those until PF's ElevenLabs provider serves them for real.
 
 from __future__ import annotations
 
+from autosfx.foley.taxonomy import CANONICAL_TAGS
 from autosfx.schemas.event import EventType, Modifier
 from autosfx.schemas.mapping import (
     MappingConfig,
@@ -17,8 +18,10 @@ from autosfx.schemas.mapping import (
     ResolutionMode,
 )
 
-# AudioSet-style diegetic classes mapped ahead of PF (spec §15.5).
-_FOLEY_TAGS = ["water_pour", "footsteps", "impact", "door_close", "keyboard"]
+# AudioSet-style diegetic classes routed to generation (PF). Single source of truth: the
+# canonical taxonomy. PF's ElevenLabs provider serves these; LocalProvider falls back to the
+# generic Foley bed when no key is configured.
+_FOLEY_TAGS = sorted(CANONICAL_TAGS)
 
 
 def _rules() -> list[MappingRule]:
