@@ -49,18 +49,33 @@ class FfmpegRunner:
         ]
         return self._wrap("ffprobe", args, mount_paths=[path])
 
-    def build_normalize_cmd(self, src: str, dst: str, fps: int) -> list[str]:
+    def build_normalize_cmd(self, src: str, dst: str, fps: int, *, rotation: int = 0) -> list[str]:
         src = os.path.abspath(src)
         dst = os.path.abspath(dst)
+        # Build explicit vf: rotate first (if needed), then round to even dims for yuv420p.
+        # We handle rotation explicitly rather than relying on ffmpeg's autorotate, which
+        # behaves inconsistently across distro-packaged builds when a vf chain is present.
+        vf_parts: list[str] = []
+        r = rotation % 360
+        if r == 90:
+            vf_parts.append("transpose=1")
+        elif r == 270:
+            vf_parts.append("transpose=2")
+        elif r == 180:
+            vf_parts.append("hflip,vflip")
+        vf_parts.append("scale=trunc(iw/2)*2:trunc(ih/2)*2")
         args = [
             "-y",
             "-hide_banner",
+            "-noautorotate",
             "-i",
             src,
             "-r",
             str(fps),
             "-fps_mode",
             "cfr",
+            "-vf",
+            ",".join(vf_parts),
             "-c:v",
             "libx264",
             "-preset",

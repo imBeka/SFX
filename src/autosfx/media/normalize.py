@@ -28,7 +28,8 @@ async def normalize_to_cfr(
     Raises `MediaError(NORMALIZE_FAILED)` if ffmpeg fails or the output is not CFR.
     """
 
-    cmd = runner.build_normalize_cmd(src, dst, fps)
+    src_info = await probe(runner, src)
+    cmd = runner.build_normalize_cmd(src, dst, fps, rotation=src_info.rotation)
     rc, _out, err = await runner.run(cmd, timeout=timeout)
     if rc != 0:
         raise MediaError(
