@@ -1,17 +1,17 @@
-"""The per-job processing pipeline (P1: full loop minus detection/render).
+"""The per-job processing pipeline (P4: full detect → render → deliver loop).
 
 Walks a job through the frozen `JobStatus` lifecycle:
 `DOWNLOADING → NORMALIZING → DETECTING → RENDERING → DELIVERING → DONE`, persisting state and
-emitting throttled progress at each step. Detection/render are P1 stubs (a brief pause); the
-delivered placeholder is the **normalized CFR video**, which proves the transport + probe +
-normalize path actually ran. The original is retained in object storage for P3's final mux.
+emitting throttled progress at each step. DETECTING runs the classical-CV pass plus diegetic
+Foley (`detect_stage`); RENDERING resolves cues and produces the three outputs (`render_stage`).
+The combined sound-effected video is delivered to chat and all three outputs + provenance are
+persisted on the `Job`.
 
 `run()` raises `AutoSfxError` on failure; the `Worker` owns the retry/dead-letter decision.
 """
 
 from __future__ import annotations
 
-import asyncio
 import os
 import shutil
 import tempfile
@@ -25,8 +25,11 @@ from autosfx.media.normalize import normalize_to_cfr
 from autosfx.media.probe import MediaInfo
 from autosfx.progress import ProgressReporter
 from autosfx.queue.job_store import JobStore
-from autosfx.schemas.job import Job, JobStatus
+from autosfx.render import RenderResult
+from autosfx.schemas.job import Job, JobStatus, OutputKind, OutputRef
+from autosfx.schemas.license import AssetProvenance, LicenseInfo
 from autosfx.storage.object_store import ObjectStore
+from autosfx.worker.stages import DetectFn, RenderFn, detect_stage, render_stage
 from autosfx.worker.transport import Transport
 
 # Signature of the CFR normalize step; injectable so the pipeline is testable without ffmpeg.
@@ -34,7 +37,31 @@ NormalizeFn = Callable[..., Awaitable[MediaInfo]]
 
 log = get_logger("pipeline")
 
-_PLACEHOLDER_CAPTION = "✅ Phase 1 placeholder — normalized CFR video (no sound effects yet)."
+# Maps each render output to its stored object name + content type.
+_OUTPUT_SPECS: tuple[tuple[OutputKind, str, str], ...] = (
+    (OutputKind.COMBINED, "combined.mp4", "video/mp4"),
+    (OutputKind.FULL_MIX_AUDIO, "full_mix.m4a", "audio/mp4"),
+    (OutputKind.SFX_STEM, "sfx_stem.m4a", "audio/mp4"),
+)
+
+
+def _unique_licenses(provenance: list[AssetProvenance]) -> list[LicenseInfo]:
+    """Deduplicate the per-asset licenses behind the used cues, preserving first-seen order."""
+
+    licenses: list[LicenseInfo] = []
+    for entry in provenance:
+        if entry.license not in licenses:
+            licenses.append(entry.license)
+    return licenses
+
+
+def _done_caption(cue_count: int) -> str:
+    """Delivery caption summarizing how many sound effects were placed."""
+
+    if cue_count == 0:
+        return "✅ Done — no sound effects matched this clip."
+    suffix = "" if cue_count == 1 else "s"
+    return f"✅ Done — added {cue_count} sound effect{suffix}."
 
 
 class _NullProgress:
@@ -62,6 +89,8 @@ class Pipeline:
         settings: Settings,
         stub_delay: float = 0.5,
         normalize_fn: NormalizeFn = normalize_to_cfr,
+        detect_fn: DetectFn = detect_stage,
+        render_fn: RenderFn = render_stage,
     ) -> None:
         self._storage = storage
         self._job_store = job_store
@@ -70,6 +99,8 @@ class Pipeline:
         self._settings = settings
         self._stub_delay = stub_delay
         self._normalize_fn = normalize_fn
+        self._detect_fn = detect_fn
+        self._render_fn = render_fn
 
     async def run(self, job_id: str) -> Job:
         job = await self._job_store.load(job_id)
@@ -124,20 +155,46 @@ class Pipeline:
                 height=info.height,
             )
 
-            # ── DETECTING / RENDERING (P1 stubs) ──────────────────────────────
+            # ── DETECTING (classical CV + diegetic Foley) ─────────────────────
             await self._set_status(job, JobStatus.DETECTING)
-            await reporter.update("🔎 Detecting on-screen events… (coming in Phase 2)")
-            await asyncio.sleep(self._stub_delay)
-            await self._set_status(job, JobStatus.RENDERING)
-            await reporter.update("🎚️ Mixing sound effects… (coming in Phase 3)")
-            await asyncio.sleep(self._stub_delay)
+            await reporter.update("🔎 Detecting on-screen events…")
+            events = await self._detect_fn(
+                norm_path,
+                settings=self._settings,
+                fps=float(self._settings.normalize_target_fps),
+            )
+            log.info("detected", job_id=job_id, events=len(events))
 
-            # ── DELIVERING (placeholder = normalized CFR video) ───────────────
+            # ── RENDERING (resolve cues → one filtergraph → three outputs) ────
+            await self._set_status(job, JobStatus.RENDERING)
+            await reporter.update("🎚️ Mixing sound effects…")
+            render_result = await self._render_fn(
+                norm_path,
+                events=events,
+                settings=self._settings,
+                runner=self._runner,
+                out_dir=os.path.join(work_dir, "render"),
+                video_info=info,
+                profile=job.profile,
+            )
+            job.provenance = render_result.provenance
+            await self._store_outputs(job, render_result)
+            await self._job_store.save(job)
+            log.info(
+                "rendered",
+                job_id=job_id,
+                cues=len(render_result.cues),
+                skipped=len(render_result.skipped_event_indices),
+            )
+
+            # ── DELIVERING (combined sound-effected video) ────────────────────
             await self._set_status(job, JobStatus.DELIVERING)
             await reporter.update("📤 Sending your result…", force=True)
             if job.chat_id is not None:
                 await self._transport.send_video(
-                    job.chat_id, norm_path, caption=_PLACEHOLDER_CAPTION
+                    job.chat_id,
+                    render_result.combined_path,
+                    caption=_done_caption(len(render_result.cues)),
                 )
 
             # ── DONE ──────────────────────────────────────────────────────────
@@ -146,6 +203,23 @@ class Pipeline:
             return job
         finally:
             shutil.rmtree(work_dir, ignore_errors=True)
+
+    async def _store_outputs(self, job: Job, render_result: RenderResult) -> None:
+        """Persist each render output to the object store and record it on the job (C5)."""
+
+        licenses = _unique_licenses(job.provenance)
+        paths = {
+            OutputKind.COMBINED: render_result.combined_path,
+            OutputKind.FULL_MIX_AUDIO: render_result.full_mix_path,
+            OutputKind.SFX_STEM: render_result.sfx_stem_path,
+        }
+        outputs: list[OutputRef] = []
+        for kind, name, content_type in _OUTPUT_SPECS:
+            ref = await self._storage.put_file(
+                f"outputs/{job.job_id}/{name}", paths[kind], content_type=content_type
+            )
+            outputs.append(OutputRef(kind=kind, media=ref, licenses=licenses))
+        job.outputs = outputs
 
     async def _set_status(self, job: Job, status: JobStatus) -> None:
         job.status = status
