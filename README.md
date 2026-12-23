@@ -1,110 +1,67 @@
-# Auto-SFX Telegram Bot
+# Auto-SFX
 
-Send a video to a Telegram bot; the system detects on-screen events (scene transitions,
-text appearing, UI interactions, and — when a cursor is visible — clicks), maps each to a
-sound effect, overlays them at frame-accurate timestamps with FFmpeg, and returns a
-re-mixed video.
+A Telegram bot that adds sound effects to videos. Send it a clip, and it finds scene changes, text appearing and mouse clicks, places a sound on each one, and sends the video back.
 
-This repository is built in phases (see [`implementation-roadmap.md`](implementation-roadmap.md)).
-**Phase 0 (Foundations & Frozen Contracts)** and **Phase 1 (Transport & Media Backbone)** are
-complete. Phase 1 implements the full async loop **minus detection/render**: a video sent to the
-bot is validated, downloaded, stored, probed, normalized to CFR, run through a stub worker job with
-live progress, and a placeholder result (the normalized CFR video) is returned.
+It works without any AI services, using a bundled sound pack. With API keys, it can also describe what happens in the video (footsteps, a door closing) and generate sounds to match.
 
-There is **no real detection or rendering yet** (Phases 2 and 3); the detection/render stages are
-stubs that emit progress.
+## How it works
 
-## Requirements
+1. **Download:** the bot checks the file (up to 2 minutes, 1080p and 200 MB by default) and queues a job in Redis.
+2. **Normalize:** FFmpeg converts the video to a constant frame rate, so detected times line up with frames.
+3. **Detect:** OpenCV finds cuts, fades, text and clicks. Clicks are only detected when a mouse cursor is visible.
+4. **Describe (optional):** Gemini lists physical sounds in each shot, and their timing is matched to motion in the video.
+5. **Mix:** each event gets a sound from the pack or from ElevenLabs, and FFmpeg renders the result.
+6. **Deliver:** the bot sends the video back. The full audio mix and a separate effects track are saved to object storage.
 
-- [uv](https://docs.astral.sh/uv/) (installs/manages Python 3.12 automatically)
-- Docker + Docker Compose (Redis / MinIO / Telegram Bot API + the bot & worker services)
-- No local FFmpeg needed — the worker image ships ffmpeg, and host-dev probing runs ffmpeg via a
-  container (`AUTOSFX_FFMPEG_MODE=docker`).
+Failed jobs are retried, then moved to a dead-letter queue. Jobs interrupted by a worker restart are picked up again.
 
-## Quickstart
+## Run it
+
+You need Docker, a bot token from [@BotFather](https://t.me/BotFather), and an API ID and hash from [my.telegram.org](https://my.telegram.org).
 
 ```bash
-# 1. Install dependencies into a 3.12 virtualenv (uv downloads 3.12 if missing)
+cp .env.example .env    # fill in TELEGRAM_API_ID, TELEGRAM_API_HASH and AUTOSFX_BOT_TOKEN
+docker compose up -d --build
+docker compose logs -f bot worker
+```
+
+Then send your bot a video.
+
+Optional keys in `.env`:
+
+| Variable | Adds |
+|---|---|
+| `AUTOSFX_GEMINI_API_KEY` | Detection of physical sounds in the video |
+| `AUTOSFX_ELEVENLABS_API_KEY` | Generated sounds to match them |
+
+## Development
+
+You need [uv](https://docs.astral.sh/uv/), which installs Python 3.12 if it is missing.
+
+```bash
 uv sync
-
-# 2. Lint, format-check, and run the test suite (unit tests need no Docker/Telegram)
 uv run ruff check .
-uv run ruff format --check .
-uv run pytest -m "not integration"
-
-# 3. (Optional) run the integration tests (real ffprobe/ffmpeg over the fixtures;
-#    auto-skips when ffmpeg/Docker or the fixture media is unavailable)
-./fixtures/generate_fixtures.sh   # generate fixture media first (uses containerized ffmpeg)
-uv run pytest -m integration
-
-# 4. (Optional) regenerate exported JSON Schema from the pydantic models
-uv run python -m autosfx.schemas.export
+uv run pytest -m "not integration"   # no Docker or API keys needed
+uv run pytest -m integration         # needs FFmpeg or Docker; AI tests are skipped without keys
 ```
 
-## Running the bot (Phase 1 live end-to-end)
+The detection tests compare results against short generated clips in `fixtures/media`. To recreate them, run `./fixtures/generate_fixtures.sh`.
 
-```bash
-cp .env.example .env
-# Fill in: TELEGRAM_API_ID / TELEGRAM_API_HASH (https://my.telegram.org) and
-#          AUTOSFX_BOT_TOKEN (from @BotFather).
+## Code layout
 
-docker compose up -d --build        # redis, minio, telegram-bot-api, bot, worker
-docker compose logs -f bot worker   # watch ingestion + processing
-```
+| Folder in `src/autosfx` | What it does |
+|---|---|
+| `bot` | Telegram handlers, file checks and rate limits |
+| `queue`, `storage` | Redis job queue and state, S3-compatible storage |
+| `worker` | Runs each job through the steps above |
+| `media` | FFmpeg and ffprobe |
+| `detect` | Cuts, fades, text and clicks |
+| `foley`, `providers` | AI descriptions and generated sounds |
+| `sfx`, `render` | Choosing sounds and mixing them |
+| `schemas`, `interfaces` | Shared data models and provider interfaces |
 
-Then, in Telegram, send your bot a video (≤2 min, ≤1080p). You should see it move through
-`queued → downloading → normalizing → … → delivering`, then receive the normalized CFR video back
-as the Phase 1 placeholder. Send an oversized or non-video file to get a friendly rejection.
+## Status
 
-**Worker-restart recovery:** kill the worker mid-job (`docker compose restart worker`); the job is
-recovered from the processing list on startup and runs to completion (retry/dead-letter).
+The full flow works, from upload to finished video. Typing, pop-up and notification sounds are defined but not detected yet.
 
-> The **Telegram Bot API**, **bot**, and **worker** containers need real `TELEGRAM_API_ID` /
-> `TELEGRAM_API_HASH` and `AUTOSFX_BOT_TOKEN` to start. Redis and MinIO start without secrets. CI
-> starts none of these containers — it runs lint + schema/contract + unit tests only.
-
-## Layout
-
-```
-src/autosfx/
-  config.py        # pydantic-settings Settings (env-driven, AUTOSFX_ prefix)
-  logging.py       # structlog structured-logging setup
-  metrics.py       # metrics hook interface + no-op sink
-  errors.py        # error taxonomy (exception hierarchy + stable error codes)
-  progress.py      # throttled Telegram progress reporter            (P1)
-  schemas/         # Event, Job, Mapping, License pydantic models + JSON Schema export
-  interfaces/      # SFXProvider / VisionProvider ABCs + stub implementations
-  jsonschema/      # exported JSON Schema (.json), regenerated from the models
-  storage/         # MinIO object store (put/get/presign + TTL lifecycle)  (P1)
-  media/           # ffmpeg/ffprobe runner, probe (fps/VFR/res), normalize→CFR  (P1)
-  queue/           # Redis reliable queue, job-state store, per-user rate limiter  (P1)
-  bot/             # aiogram gateway: validation, ingest service, handlers, app   (P1)
-  worker/          # job pipeline, reliability loop (retry/DLQ/recover), transport (P1)
-fixtures/          # synthetic CFR/VFR media generator + golden event files
-tests/             # contract + Phase-1 unit tests; tests/integration/ (ffmpeg, auto-skip)
-docker-compose.yml # Redis + MinIO + Telegram Bot API + bot + worker
-Dockerfile         # shared bot/worker image (python:3.12 + ffmpeg)        (P1)
-```
-
-## Phase 1 components
-
-| Component | Module | Role |
-|---|---|---|
-| **Bot gateway** | `autosfx.bot` | Validate type/size/duration, rate-limit per user, enqueue, ack. |
-| **Object store** | `autosfx.storage` | Store original + normalized media in MinIO with a TTL lifecycle. |
-| **Media** | `autosfx.media` | `ffprobe` (fps/VFR/res/duration) + `ffmpeg` normalize→CFR (re-verified). |
-| **Queue** | `autosfx.queue` | Reliable Redis queue, job-state persistence, per-user rate limiting. |
-| **Worker** | `autosfx.worker` | Run the job pipeline with concurrency cap, retry/dead-letter, crash recovery. |
-
-## The frozen contracts (Phase 0)
-
-| Contract | Module | Purpose |
-|---|---|---|
-| **Event schema** | `autosfx.schemas.event` | The system linchpin — every detector emits it, render & VLM read it. |
-| **SFX provider interface** | `autosfx.interfaces.sfx_provider` | `resolve(event, profile) -> AudioRef + license`. |
-| **Vision provider interface** | `autosfx.interfaces.vision_provider` | `classify(frame, window, prompt) -> label + confidence`. |
-| **Mapping config** | `autosfx.schemas.mapping` | Versioned, profile-keyed `(event_type, modifiers) -> sfx`. |
-| **Job / state model** | `autosfx.schemas.job` | Status enum + provenance + per-output license list + error fields. |
-
-Per the roadmap's single-writer rule, **only Phase 0 edits these contracts**; later phases
-consume them and escalate (rather than unilaterally make) any required change.
+The design notes are in [implementation-roadmap.md](implementation-roadmap.md).
