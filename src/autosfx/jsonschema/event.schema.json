@@ -6,13 +6,25 @@
         "scene_detect",
         "frame_diff_ocr",
         "cursor_template",
-        "vlm"
+        "vlm",
+        "vlm_caption",
+        "optical_flow",
+        "v2a"
       ],
       "title": "DetectorSource",
       "type": "string"
     },
+    "EventFamily": {
+      "description": "Whether a sound is a symbolic UI cue or a diegetic (Foley) world sound (spec \u00a715.1).",
+      "enum": [
+        "symbolic",
+        "diegetic"
+      ],
+      "title": "EventFamily",
+      "type": "string"
+    },
     "EventType": {
-      "description": "The on-screen event classes (spec \u00a74.1 / \u00a78).",
+      "description": "The on-screen event classes (spec \u00a74.1 / \u00a78 / \u00a715).",
       "enum": [
         "click",
         "typing",
@@ -20,7 +32,8 @@
         "scene_transition",
         "modal_open",
         "notification",
-        "hover"
+        "hover",
+        "foley"
       ],
       "title": "EventType",
       "type": "string"
@@ -124,8 +137,56 @@
           "default": null,
           "title": "Category"
         },
+        "duck": {
+          "default": false,
+          "title": "Duck",
+          "type": "boolean"
+        },
+        "fade_in_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fade In Ms"
+        },
+        "fade_out_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fade Out Ms"
+        },
+        "gain_db": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gain Db"
+        },
         "license": {
           "$ref": "#/$defs/LicenseInfo"
+        },
+        "loop": {
+          "default": false,
+          "title": "Loop",
+          "type": "boolean"
         },
         "provider": {
           "$ref": "#/$defs/LicenseSource"
@@ -133,6 +194,20 @@
         "sound_id": {
           "title": "Sound Id",
           "type": "string"
+        },
+        "target_duration_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Render to this duration (loop/pad); None = one-shot",
+          "title": "Target Duration Ms"
         }
       },
       "required": [
@@ -153,17 +228,78 @@
       "title": "Confidence",
       "type": "number"
     },
+    "description": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Caption text; used as the generation prompt by ElevenLabs",
+      "title": "Description"
+    },
     "detector_source": {
       "$ref": "#/$defs/DetectorSource"
+    },
+    "end_frame_idx": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Interval end frame; None = point event",
+      "title": "End Frame Idx"
+    },
+    "end_pts_ms": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Interval end timestamp (ms); None = point event",
+      "title": "End Pts Ms"
+    },
+    "event_family": {
+      "$ref": "#/$defs/EventFamily",
+      "default": "symbolic",
+      "description": "Symbolic UI cue vs diegetic Foley sound (spec \u00a715.1)"
     },
     "event_type": {
       "$ref": "#/$defs/EventType"
     },
     "frame_idx": {
-      "description": "Frame index in the normalized CFR stream",
+      "description": "Frame index in the normalized CFR stream (onset)",
       "minimum": 0,
       "title": "Frame Idx",
       "type": "integer"
+    },
+    "intensity": {
+      "anyOf": [
+        {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Motion/onset intensity for diegetic cues (optical flow)",
+      "title": "Intensity"
     },
     "modifiers": {
       "items": {
@@ -173,7 +309,7 @@
       "type": "array"
     },
     "pts_ms": {
-      "description": "Presentation timestamp in milliseconds (VFR-safe)",
+      "description": "Presentation timestamp (ms) at onset (VFR-safe)",
       "minimum": 0,
       "title": "Pts Ms",
       "type": "integer"
@@ -188,6 +324,19 @@
         }
       ],
       "default": null
+    },
+    "taxonomy_tag": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "AudioSet-style class (e.g. water_pour, footsteps); drives Foley mapping",
+      "title": "Taxonomy Tag"
     },
     "x": {
       "anyOf": [

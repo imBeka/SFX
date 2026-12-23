@@ -31,4 +31,5 @@ jobs:
           git diff --exit-code -- src/autosfx/jsonschema
 
       - name: Tests (pytest)
-        run: uv run pytest
+        # Integration tests need Docker/ffmpeg/Redis and auto-skip; exclude them in CI.
+        run: uv run pytest -m "not integration"

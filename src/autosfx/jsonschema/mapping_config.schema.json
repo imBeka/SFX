@@ -1,7 +1,7 @@
 {
   "$defs": {
     "EventType": {
-      "description": "The on-screen event classes (spec \u00a74.1 / \u00a78).",
+      "description": "The on-screen event classes (spec \u00a74.1 / \u00a78 / \u00a715).",
       "enum": [
         "click",
         "typing",
@@ -9,7 +9,8 @@
         "scene_transition",
         "modal_open",
         "notification",
-        "hover"
+        "hover",
+        "foley"
       ],
       "title": "EventType",
       "type": "string"
@@ -29,6 +30,9 @@
           ],
           "default": null,
           "title": "Description"
+        },
+        "mix": {
+          "$ref": "#/$defs/MixSettings"
         },
         "name": {
           "title": "Name",
@@ -51,7 +55,7 @@
     },
     "MappingRule": {
       "additionalProperties": false,
-      "description": "One mapping entry: (event_type + optional modifiers) \u2192 an SFX category/sound.",
+      "description": "One mapping entry: (event_type + optional modifiers, or taxonomy_tag) \u2192 an SFX source.",
       "properties": {
         "event_type": {
           "$ref": "#/$defs/EventType"
@@ -63,6 +67,11 @@
           },
           "title": "Modifiers",
           "type": "array"
+        },
+        "resolution_mode": {
+          "$ref": "#/$defs/ResolutionMode",
+          "default": "library",
+          "description": "Route this tag to a library lookup or a generated cue"
         },
         "sfx_category": {
           "title": "Sfx Category",
@@ -80,6 +89,19 @@
           "default": null,
           "description": "Explicit sound id; if None the provider picks by category",
           "title": "Sound Id"
+        },
+        "taxonomy_tag": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "AudioSet-style class matched for diegetic events; None = symbolic rule",
+          "title": "Taxonomy Tag"
         }
       },
       "required": [
@@ -87,6 +109,42 @@
         "sfx_category"
       ],
       "title": "MappingRule",
+      "type": "object"
+    },
+    "MixSettings": {
+      "additionalProperties": false,
+      "description": "Per-profile render/mix settings (realism = profiles; default subtle accents).",
+      "properties": {
+        "duck": {
+          "default": true,
+          "description": "Sidechain-duck original audio under cues",
+          "title": "Duck",
+          "type": "boolean"
+        },
+        "duck_db": {
+          "default": -12.0,
+          "description": "Ducking attenuation applied to the bed (dB)",
+          "title": "Duck Db",
+          "type": "number"
+        },
+        "mix_mode": {
+          "default": "accents",
+          "description": "'accents' = subtle SFX over original audio; 'full' = foregrounded mix",
+          "enum": [
+            "accents",
+            "full"
+          ],
+          "title": "Mix Mode",
+          "type": "string"
+        },
+        "sidechain": {
+          "default": false,
+          "description": "Use sidechain compression for ducking",
+          "title": "Sidechain",
+          "type": "boolean"
+        }
+      },
+      "title": "MixSettings",
       "type": "object"
     },
     "Modifier": {
@@ -104,6 +162,15 @@
         "slide"
       ],
       "title": "Modifier",
+      "type": "string"
+    },
+    "ResolutionMode": {
+      "description": "How a rule's tag is sourced to a concrete sound (spec \u00a715.2).",
+      "enum": [
+        "library",
+        "generate"
+      ],
+      "title": "ResolutionMode",
       "type": "string"
     }
   },

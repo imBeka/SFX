@@ -13,8 +13,8 @@ __pycache__/
 .env
 .env.local
 
-# Generated fixture media (reproducible via fixtures/generate_fixtures.sh)
-fixtures/media/*.mp4
+# Scratch output from fixtures/generate_fixtures.sh. The .mp4 clips are committed: the golden
+# detection tests decode them in CI, where Docker/ffmpeg may be unavailable.
 fixtures/media/*.mkv
 fixtures/media/*.png
 

@@ -13,19 +13,23 @@ from autosfx.interfaces.sfx_provider import (
     StubLocalProvider,
 )
 from autosfx.interfaces.vision_provider import (
+    CaptionEvent,
     FrameWindow,
     StubVisionProvider,
+    VideoSegmentRef,
     VisionProvider,
     VisionResult,
 )
 
 __all__ = [
     "AudioRef",
+    "CaptionEvent",
     "FrameWindow",
     "SFXProvider",
     "SfxResolutionResult",
     "StubLocalProvider",
     "StubVisionProvider",
+    "VideoSegmentRef",
     "VisionProvider",
     "VisionResult",
 ]

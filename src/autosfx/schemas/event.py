@@ -19,8 +19,15 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from autosfx.schemas.license import LicenseInfo, LicenseSource
 
 
+class EventFamily(StrEnum):
+    """Whether a sound is a symbolic UI cue or a diegetic (Foley) world sound (spec §15.1)."""
+
+    SYMBOLIC = "symbolic"
+    DIEGETIC = "diegetic"
+
+
 class EventType(StrEnum):
-    """The on-screen event classes (spec §4.1 / §8)."""
+    """The on-screen event classes (spec §4.1 / §8 / §15)."""
 
     CLICK = "click"
     TYPING = "typing"
@@ -29,6 +36,9 @@ class EventType(StrEnum):
     MODAL_OPEN = "modal_open"
     NOTIFICATION = "notification"
     HOVER = "hover"
+    # Single generic diegetic type; the specific class lives in `taxonomy_tag`
+    # (avoids an enum explosion across the AudioSet Foley taxonomy).
+    FOLEY = "foley"
 
 
 class Modifier(StrEnum):
@@ -57,6 +67,9 @@ class DetectorSource(StrEnum):
     FRAME_DIFF_OCR = "frame_diff_ocr"
     CURSOR_TEMPLATE = "cursor_template"
     VLM = "vlm"
+    VLM_CAPTION = "vlm_caption"  # Gemini temporal video captioner (PF)
+    OPTICAL_FLOW = "optical_flow"  # motion intensity / onset curve
+    V2A = "v2a"  # Layer 3 end-to-end video-to-audio (reserved)
 
 
 # Which modifiers are valid for each event type. Empty set => the type takes no modifiers.
@@ -68,6 +81,7 @@ ALLOWED_MODIFIERS: dict[EventType, frozenset[Modifier]] = {
     EventType.MODAL_OPEN: frozenset(),
     EventType.NOTIFICATION: frozenset(),
     EventType.HOVER: frozenset(),
+    EventType.FOLEY: frozenset(),  # diegetic type takes no modifiers (specifics via taxonomy_tag)
 }
 
 
@@ -80,6 +94,15 @@ class SfxResolution(BaseModel):
     category: str | None = None
     provider: LicenseSource
     license: LicenseInfo
+    # Sustained-cue placement (diegetic/interval events); defaults reproduce one-shot behavior.
+    target_duration_ms: int | None = Field(
+        default=None, ge=0, description="Render to this duration (loop/pad); None = one-shot"
+    )
+    loop: bool = False
+    duck: bool = False
+    gain_db: float | None = None
+    fade_in_ms: int | None = Field(default=None, ge=0)
+    fade_out_ms: int | None = Field(default=None, ge=0)
 
 
 class Event(BaseModel):
@@ -88,6 +111,10 @@ class Event(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     event_type: EventType
+    event_family: EventFamily = Field(
+        default=EventFamily.SYMBOLIC,
+        description="Symbolic UI cue vs diegetic Foley sound (spec §15.1)",
+    )
     modifiers: list[Modifier] = Field(default_factory=list)
     x: int | None = Field(
         default=None, description="Cursor/feedback x (px); None for global events"
@@ -95,8 +122,27 @@ class Event(BaseModel):
     y: int | None = Field(
         default=None, description="Cursor/feedback y (px); None for global events"
     )
-    frame_idx: int = Field(ge=0, description="Frame index in the normalized CFR stream")
-    pts_ms: int = Field(ge=0, description="Presentation timestamp in milliseconds (VFR-safe)")
+    frame_idx: int = Field(ge=0, description="Frame index in the normalized CFR stream (onset)")
+    pts_ms: int = Field(ge=0, description="Presentation timestamp (ms) at onset (VFR-safe)")
+    end_frame_idx: int | None = Field(
+        default=None, ge=0, description="Interval end frame; None = point event"
+    )
+    end_pts_ms: int | None = Field(
+        default=None, ge=0, description="Interval end timestamp (ms); None = point event"
+    )
+    intensity: float | None = Field(
+        default=None,
+        ge=0.0,
+        le=1.0,
+        description="Motion/onset intensity for diegetic cues (optical flow)",
+    )
+    taxonomy_tag: str | None = Field(
+        default=None,
+        description="AudioSet-style class (e.g. water_pour, footsteps); drives Foley mapping",
+    )
+    description: str | None = Field(
+        default=None, description="Caption text; used as the generation prompt by ElevenLabs"
+    )
     confidence: float = Field(ge=0.0, le=1.0)
     detector_source: DetectorSource
     sfx_resolution: SfxResolution | None = None
@@ -114,11 +160,21 @@ class Event(BaseModel):
             raise ValueError("modifiers must not contain duplicates")
         return self
 
+    @model_validator(mode="after")
+    def _check_interval(self) -> Event:
+        # Only fires for interval events; point events leave end_* as None.
+        if self.end_pts_ms is not None and self.end_pts_ms < self.pts_ms:
+            raise ValueError("end_pts_ms must be >= pts_ms")
+        if self.end_frame_idx is not None and self.end_frame_idx < self.frame_idx:
+            raise ValueError("end_frame_idx must be >= frame_idx")
+        return self
+
 
 __all__ = [
     "ALLOWED_MODIFIERS",
     "DetectorSource",
     "Event",
+    "EventFamily",
     "EventType",
     "Modifier",
     "SfxResolution",

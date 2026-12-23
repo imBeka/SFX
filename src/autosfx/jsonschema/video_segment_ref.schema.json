@@ -1,0 +1,30 @@
+{
+  "additionalProperties": false,
+  "description": "A reference to a time-bounded video segment for temporal captioning (spec \u00a715.7).",
+  "properties": {
+    "end_ms": {
+      "description": "Segment end (ms) in the normalized stream",
+      "minimum": 0,
+      "title": "End Ms",
+      "type": "integer"
+    },
+    "start_ms": {
+      "description": "Segment start (ms) in the normalized stream",
+      "minimum": 0,
+      "title": "Start Ms",
+      "type": "integer"
+    },
+    "storage_key": {
+      "description": "Object-store key (or path) for the source video",
+      "title": "Storage Key",
+      "type": "string"
+    }
+  },
+  "required": [
+    "storage_key",
+    "start_ms",
+    "end_ms"
+  ],
+  "title": "VideoSegmentRef",
+  "type": "object"
+}

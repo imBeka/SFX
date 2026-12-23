@@ -1,14 +1,16 @@
 {
   "fixture": "no_cursor.mp4",
-  "description": "General video with no cursor. Graceful degradation: ZERO click events, transitions only.",
+  "description": "General video with no cursor. One real fade-to-black (st=2.0s d=1.0s => first faded frame 61, fully black at frame 90). Graceful degradation: ZERO click events.",
   "fps": 30,
   "events": [
     {
       "event_type": "scene_transition",
       "modifiers": ["fade"],
-      "frame_idx": 75,
-      "pts_ms": 2500,
-      "confidence": 0.92,
+      "frame_idx": 61,
+      "pts_ms": 2033,
+      "end_frame_idx": 90,
+      "end_pts_ms": 3000,
+      "confidence": 0.9,
       "detector_source": "scene_detect"
     }
   ]
