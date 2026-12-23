@@ -111,6 +111,9 @@ services:
       AUTOSFX_S3_BUCKET: ${AUTOSFX_S3_BUCKET:-autosfx}
       # ffmpeg/ffprobe are inside the image, so use them directly (not docker-in-docker).
       AUTOSFX_FFMPEG_MODE: local
+      # Optional: AI-described sounds. Left empty, the worker uses the bundled sound pack only.
+      AUTOSFX_GEMINI_API_KEY: ${AUTOSFX_GEMINI_API_KEY:-}
+      AUTOSFX_ELEVENLABS_API_KEY: ${AUTOSFX_ELEVENLABS_API_KEY:-}
       AUTOSFX_WORKER_CONCURRENCY: ${AUTOSFX_WORKER_CONCURRENCY:-2}
 
 volumes:
